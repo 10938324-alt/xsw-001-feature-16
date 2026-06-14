@@ -7,6 +7,7 @@ import ItemDetail from './components/ItemDetail.vue'
 import Leaderboard from './components/Leaderboard.vue'
 import PublishForm from './components/PublishForm.vue'
 import StatsStrip from './components/StatsStrip.vue'
+import ExchangeHistory from './components/ExchangeHistory.vue'
 import { useMarketplace } from './composables/useMarketplace'
 import { DEFAULT_FILTERS } from './constants/options'
 
@@ -19,12 +20,19 @@ const {
   getOwner,
   getItemAverageRating,
   leaderboard,
-  marketStats
+  marketStats,
+  getVillagerSwapHistory,
+  maskPhone,
+  maskName,
+  shouldMaskContact,
+  availableYears,
+  availableCategories
 } = useMarketplace()
 
 const filters = ref({ ...DEFAULT_FILTERS })
 const selectedItemId = ref(null)
 const activePanel = ref('detail')
+const selectedHistoryVillager = ref(null)
 
 const filteredItems = computed(() => {
   return items.value.filter((item) => {
@@ -46,6 +54,11 @@ const selectedItem = computed(() => {
   return items.value.find((item) => item.id === selectedItemId.value) ?? filteredItems.value[0] ?? null
 })
 
+const villagerHistory = computed(() => {
+  if (!selectedHistoryVillager.value) return []
+  return getVillagerSwapHistory(selectedHistoryVillager.value.id)
+})
+
 function selectItem(itemId) {
   selectedItemId.value = itemId
   activePanel.value = 'detail'
@@ -59,6 +72,16 @@ function handleCreateItem(payload) {
   const created = addItem(payload)
   selectedItemId.value = created.id
   activePanel.value = 'detail'
+}
+
+function viewVillagerHistory(villager) {
+  selectedHistoryVillager.value = villager
+  activePanel.value = 'history'
+}
+
+function backToLeaderboard() {
+  selectedHistoryVillager.value = null
+  activePanel.value = 'leaderboard'
 }
 </script>
 
@@ -97,8 +120,8 @@ function handleCreateItem(payload) {
           </button>
           <button
             type="button"
-            :class="{ active: activePanel === 'leaderboard' }"
-            @click="activePanel = 'leaderboard'"
+            :class="{ active: activePanel === 'leaderboard' || activePanel === 'history' }"
+            @click="selectedHistoryVillager = null; activePanel = 'leaderboard'"
           >
             热心榜
           </button>
@@ -118,7 +141,20 @@ function handleCreateItem(payload) {
           :villagers="villagers"
           @create="handleCreateItem"
         />
-        <Leaderboard v-else :villagers="leaderboard" />
+        <ExchangeHistory
+          v-else-if="activePanel === 'history' && selectedHistoryVillager"
+          :villager="selectedHistoryVillager"
+          :history="villagerHistory"
+          :available-years="availableYears"
+          :available-categories="availableCategories"
+          :viewer-villager-id="null"
+          :is-admin-view="true"
+          :mask-phone="maskPhone"
+          :mask-name="maskName"
+          :should-mask-contact="shouldMaskContact"
+          @back="backToLeaderboard"
+        />
+        <Leaderboard v-else :villagers="leaderboard" @view-history="viewVillagerHistory" />
       </aside>
     </main>
   </div>

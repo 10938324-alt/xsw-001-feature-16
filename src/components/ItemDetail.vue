@@ -25,6 +25,7 @@ const props = defineProps({
 const emit = defineEmits(['status-change', 'review'])
 
 const reviewerId = ref('')
+const partnerId = ref('')
 const rating = ref(5)
 const content = ref('')
 
@@ -33,15 +34,29 @@ const reviewerOptions = computed(() => {
   return props.villagers.filter((villager) => villager.id !== props.item.ownerId)
 })
 
+const partnerOptions = computed(() => {
+  if (!props.item) return []
+  return props.villagers.filter((villager) => villager.id !== props.item.ownerId)
+})
+
 watch(
   () => props.item?.id,
   () => {
     reviewerId.value = reviewerOptions.value[0]?.id ?? ''
+    partnerId.value = props.item?.tradedWith ?? partnerOptions.value[0]?.id ?? ''
     rating.value = 5
     content.value = ''
   },
   { immediate: true }
 )
+
+function handleStatusChange(newStatus) {
+  if (newStatus === '已换出') {
+    emit('status-change', props.item.id, newStatus, partnerId.value)
+  } else {
+    emit('status-change', props.item.id, newStatus)
+  }
+}
 
 function submitReview() {
   if (!props.item || !reviewerId.value || !content.value.trim()) return
@@ -109,12 +124,23 @@ function submitReview() {
         <span>{{ averageRating ? `平均 ${averageRating} 分` : '还没有评价' }}</span>
       </div>
 
-      <label class="status-control">
-        <span>物品状态</span>
-        <select :value="item.status" @change="$emit('status-change', item.id, $event.target.value)">
-          <option v-for="status in STATUSES" :key="status">{{ status }}</option>
-        </select>
-      </label>
+      <div class="status-control">
+        <label>
+          <span>物品状态</span>
+          <select :value="item.status" @change="handleStatusChange($event.target.value)">
+            <option v-for="status in STATUSES" :key="status">{{ status }}</option>
+          </select>
+        </label>
+        <label v-if="item.status === '已换出' || item.status === '可交换'">
+          <span>交换对方</span>
+          <select v-model="partnerId">
+            <option value="">请选择交换对象</option>
+            <option v-for="villager in partnerOptions" :key="villager.id" :value="villager.id">
+              {{ villager.name }} · {{ villager.village }}
+            </option>
+          </select>
+        </label>
+      </div>
 
       <form class="review-form" @submit.prevent="submitReview">
         <h3>交换后评价</h3>
